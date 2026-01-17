@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="es" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flipbook Interactivo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&amp;family=Crimson+Text:ital,wght@0,400;0,600;1,400&amp;display=swap" rel="stylesheet">
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    
+    * {
+      box-sizing: border-box;
+    }
+    
+    .font-display {
+      font-family: 'Playfair Display', serif;
+    }
+    
+    .font-body {
+      font-family: 'Crimson Text', serif;
+    }
+    
+    /* ============================================
+       FLIPBOOK - CONFIGURACIÓN DE IMÁGENES
+       ============================================
+       Para agregar tus propias im��genes:
+       1. Busca el array 'bookPages' en el JavaScript
+       2. Reemplaza las URLs de ejemplo con tus imágenes
+       3. El flipbook se ajustará automáticamente
+       ============================================ */
+    
+    .book-container {
+      perspective: 2500px;
+      transform-style: preserve-3d;
+    }
+    
+    .book {
+      transform-style: preserve-3d;
+      position: relative;
+    }
+    
+    .page {
+      position: absolute;
+      transform-style: preserve-3d;
+      transform-origin: left center;
+      transition: transform 0.8s cubic-bezier(0.645, 0.045, 0.355, 1);
+      backface-visibility: hidden;
+    }
+    
+    .page-front,
+    .page-back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      overflow: hidden;
+    }
+    
+    .page-front {
+      border-radius: 0 8px 8px 0;
+      box-shadow: 
+        3px 0 12px rgba(0,0,0,0.15),
+        inset -4px 0 8px rgba(0,0,0,0.08);
+    }
+    
+    .page-back {
+      transform: rotateY(180deg);
+      border-radius: 0 8px 8px 0;
+      box-shadow: 
+        3px 0 12px rgba(0,0,0,0.15),
+        inset -4px 0 8px rgba(0,0,0,0.08);
+    }
+    
+    .page.flipped {
+      transform: rotateY(-180deg);
+    }
+    
+    .page-image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    
+    /* Efecto de sombra del lomo central */
+    .book::before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      top: 0;
+      width: 15px;
+      height: 100%;
+      background: linear-gradient(90deg, 
+        rgba(0,0,0,0.2) 0%, 
+        rgba(0,0,0,0.4) 50%,
+        rgba(0,0,0,0.2) 100%
+      );
+      z-index: 100;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    
+    .book.open::before {
+      opacity: 1;
+    }
+    
+    /* Página base (fondo del libro - lado izquierdo) */
+    .book-base {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, #f5f5f0 0%, #e8e8e0 100%);
+      border-radius: 8px 0 0 8px;
+      box-shadow: 
+        -3px 0 12px rgba(0,0,0,0.15),
+        inset 4px 0 8px rgba(0,0,0,0.08);
+    }
+    
+    /* Indicador de página */
+    .page-indicator {
+      font-variant-numeric: tabular-nums;
+    }
+    
+    /* Botones de navegación */
+    .nav-btn {
+      transition: all 0.3s ease;
+    }
+    
+    .nav-btn:hover:not(:disabled) {
+      transform: scale(1.05);
+    }
+    
+    .nav-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    
+    /* Placeholder para imágenes */
+    .placeholder-page {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+      color: white;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full m-0 p-0 font-body">
+  <div id="app" class="h-full w-full flex flex-col bg-gradient-to-br from-stone-800 via-stone-900 to-neutral-900" style="background-image: url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZGVmcz48cGF0dGVybiBpZD0id29vZCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiPjxyZWN0IHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIiBmaWxsPSIjM2UyNzIzIi8+PHBhdGggZD0iTTAgMGgyMDB2MjAwSDBWMHoiIGZpbGw9InVybCgjZ3JhZGllbnQxKSIgb3BhY2l0eT0iMC4zIi8+PHBhdGggZD0iTTAgNTBoMjAwTTAgMTAwaDIwME0wIDE1MGgyMDAiIHN0cm9rZT0iIzJhMWUxYSIgc3Ryb2tlLXdpZHRoPSIxLjUiIG9wYWNpdHk9IjAuNCIvPjxwYXRoIGQ9Ik01MCAwdjIwME0xMDAgMHYyMDBNMTUwIDB2MjAwIiBzdHJva2U9IiMyYTFlMWEiIHN0cm9rZS13aWR0aD0iMC44IiBvcGFjaXR5PSIwLjMiLz48L3BhdHRlcm4+PGxpbmVhckdyYWRpZW50IGlkPSJncmFkaWVudDEiIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPjxzdG9wIG9mZnNldD0iMCUiIHN0eWxlPSJzdG9wLWNvbG9yOiM1YTNmM2I7c3RvcC1vcGFjaXR5OjEiLz48c3RvcCBvZmZzZXQ9IjUwJSIgc3R5bGU9InN0b3AtY29sb3I6IzRhMzMyZjtzdG9wLW9wYWNpdHk6MSIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3R5bGU9InN0b3AtY29sb3I6IzNlMjcyMztzdG9wLW9wYWNpdHk6MSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIiBmaWxsPSJ1cmwoI3dvb2QpIi8+PC9zdmc+'); background-size: 200px 200px;"><!-- Header -->
+   <header class="flex-shrink-0 py-4 px-6 text-center">
+    <h1 id="book-title" class="font-display text-2xl md:text-3xl font-bold text-amber-100 drop-shadow-lg">My Amazing PDF</h1>
+   </header><!-- Flipbook Container -->
+   <main class="flex-1 flex items-center justify-center px-4 pb-4 overflow-hidden">
+    <div class="book-container w-full max-w-6xl" style="height: 70%;">
+     <div id="book" class="book relative mx-auto h-full flex justify-center" style="width: 95%; max-width: 1200px;"><!-- Página izquierda (fija) - Solo visible en páginas intermedias -->
+      <div id="left-page-container" class="w-1/2 h-full relative" style="transform-style: preserve-3d; display: none;">
+       <div class="book-base" id="left-page">
+        <div class="w-full h-full flex items-center justify-center"><span class="text-stone-400 font-display text-lg italic" id="left-page-text"></span>
+        </div>
+       </div>
+      </div><!-- Página derecha (con páginas que voltean) -->
+      <div id="right-page-container" class="h-full relative" style="transform-style: preserve-3d; width: 50%;"><!-- Las páginas se generan dinámicamente -->
+       <div id="pages-container"></div>
+      </div>
+     </div>
+    </div>
+   </main><!-- Controles de navegación -->
+   <footer class="flex-shrink-0 py-4 px-6">
+    <div class="flex items-center justify-center gap-4 md:gap-8"><!-- Botón Anterior --> <button id="prev-btn" class="nav-btn flex items-center gap-2 px-4 py-2 md:px-6 md:py-3 bg-amber-700 hover:bg-amber-600 text-amber-100 rounded-lg font-display font-semibold shadow-lg disabled:bg-stone-600 disabled:text-stone-400">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+      </svg><span class="hidden sm:inline">Anterior</span> </button> <!-- Indicador de página -->
+     <div class="page-indicator px-4 py-2 bg-stone-800/80 rounded-lg text-amber-100 font-display min-w-[120px] text-center"><span id="current-view">Portada</span>
+     </div><!-- Botón Siguiente --> <button id="next-btn" class="nav-btn flex items-center gap-2 px-4 py-2 md:px-6 md:py-3 bg-amber-700 hover:bg-amber-600 text-amber-100 rounded-lg font-display font-semibold shadow-lg disabled:bg-stone-600 disabled:text-stone-400"> <span class="hidden sm:inline">Siguiente</span>
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+      </svg></button>
+    </div><!-- Instrucciones -->
+    <p class="text-center text-stone-500 text-sm mt-3 font-body">Usa los botones o las teclas ��� → para navegar</p>
+   </footer>
+  </div>
+  <script>
+    // ============================================
+    // CONFIGURACIÓN DEL FONDO (BACKGROUND)
+    // ============================================
+    // Para cambiar el fondo/textura de la mesa:
+    // - Opción 1: Usar una imagen externa
+    //   backgroundImage = "https://tu-imagen.com/textura-mesa.jpg";
+    //
+    // - Opción 2: Usar la textura de madera por defecto (SVG)
+    //   backgroundImage = "default";
+    //
+    // - Opción 3: Usar un color sólido o degradado
+    //   backgroundImage = null;
+    //   (y modifica backgroundStyle con CSS personalizado)
+    // ============================================
+    
+    const backgroundImage = "default"; // Cambia esto por tu URL o deja "default"
+    
+    // ============================================
+    // CONFIGURACIÓN DE PÁGINAS DEL FLIPBOOK
+    // ============================================
+    // Modifica este array para agregar tus imágenes
+    // Cada objeto representa una página con:
+    // - image: URL de la imagen (o null para placeholder)
+    // - title: Título mostrado en placeholders
+    // - color: Colores del placeholder (si no hay imagen)
+    // ============================================
+    
+    const bookPages = [
+      // PORTADA (se muestra sola)
+      {
+        image: null, // Reemplaza con: "https://tu-imagen.com/portada.jpg"
+        title: "Portada",
+        subtitle: "Mi Libro de Fotos",
+        color: { start: "#8B5A2B", end: "#CD853F" }
+      },
+      // PÁGINAS INTERIORES (se muestran de dos en dos)
+      {
+        image: null,
+        title: "Página 1",
+        subtitle: "Capítulo Uno",
+        color: { start: "#2563eb", end: "#3b82f6" }
+      },
+      {
+        image: null,
+        title: "Página 2",
+        subtitle: "Introducción",
+        color: { start: "#059669", end: "#10b981" }
+      },
+      {
+        image: null,
+        title: "Página 3",
+        subtitle: "El Viaje",
+        color: { start: "#dc2626", end: "#ef4444" }
+      },
+      {
+        image: null,
+        title: "Página 4",
+        subtitle: "Aventuras",
+        color: { start: "#7c3aed", end: "#8b5cf6" }
+      },
+      {
+        image: null,
+        title: "Página 5",
+        subtitle: "Momentos",
+        color: { start: "#0891b2", end: "#22d3ee" }
+      },
+      {
+        image: null,
+        title: "Página 6",
+        subtitle: "Recuerdos",
+        color: { start: "#ca8a04", end: "#facc15" }
+      },
+      // CONTRAPORTADA (se muestra sola al final)
+      {
+        image: null,
+        title: "Contraportada",
+        subtitle: "Fin",
+        color: { start: "#57534e", end: "#78716c" }
+      }
+    ];
+    
+    // ============================================
+    // LÓGICA DEL FLIPBOOK
+    // ============================================
+    
+    let currentPage = 0;
+    let totalFlipPages = 0;
+    
+    const defaultConfig = {
+      book_title: "My Amazing PDF"
+    };
+    
+    function createPageContent(pageData, pageNumber) {
+      if (pageData.image) {
+        return `
+          <img 
+            src="${pageData.image}" 
+            alt="${pageData.title}"
+            class="page-image"
+            loading="lazy"
+            onerror="this.src=''; this.alt='Imagen no disponible'; this.parentElement.innerHTML='<div class=\\'placeholder-page w-full h-full flex items-center justify-center\\' style=\\'--bg-start: #6b7280; --bg-end: #9ca3af;\\'><span class=\\'text-xl\\'>⚠️ Imagen no encontrada</span></div>';"
+          >
+        `;
+      } else {
+        return `
+          <div class="placeholder-page w-full h-full" style="--bg-start: ${pageData.color.start}; --bg-end: ${pageData.color.end};">
+            <div class="text-6xl mb-4">������</div>
+            <div class="font-display text-2xl md:text-3xl font-bold mb-2">${pageData.title}</div>
+            <div class="font-body text-lg opacity-80">${pageData.subtitle}</div>
+            <div class="mt-4 text-sm opacity-60">Pág. ${pageNumber}</div>
+          </div>
+        `;
+      }
+    }
+    
+    function initFlipbook() {
+      const pagesContainer = document.getElementById('pages-container');
+      pagesContainer.innerHTML = '';
+      
+      // Crear las páginas del flipbook
+      // Las páginas se apilan de atrás hacia adelante
+      const flipPages = [];
+      
+      for (let i = bookPages.length - 1; i >= 0; i--) {
+        const pageData = bookPages[i];
+        const nextPageData = bookPages[i + 1];
+        
+        const page = document.createElement('div');
+        page.className = 'page';
+        page.style.cssText = `
+          width: 100%;
+          height: 100%;
+          z-index: ${bookPages.length - i};
+        `;
+        page.dataset.index = i;
+        
+        // Frente de la página (lo que se ve antes de voltear)
+        const front = document.createElement('div');
+        front.className = 'page-front';
+        front.innerHTML = createPageContent(pageData, i + 1);
+        
+        // Reverso de la página (lo que se ve despu��s de voltear)
+        const back = document.createElement('div');
+        back.className = 'page-back';
+        
+        // El reverso muestra la siguiente página (si existe)
+        if (nextPageData) {
+          back.innerHTML = createPageContent(nextPageData, i + 2);
+        } else {
+          back.innerHTML = `
+            <div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-stone-200 to-stone-300">
+              <span class="text-stone-500 font-display text-xl">Fin del libro</span>
+            </div>
+          `;
+        }
+        
+        page.appendChild(front);
+        page.appendChild(back);
+        pagesContainer.appendChild(page);
+        
+        flipPages.push(page);
+      }
+      
+      totalFlipPages = flipPages.length;
+      currentPage = 0;
+      
+      updateNavigation();
+      updateLeftPage();
+    }
+    
+    function updateLeftPage() {
+      const leftPageContainer = document.getElementById('left-page-container');
+      const rightPageContainer = document.getElementById('right-page-container');
+      const leftPage = document.getElementById('left-page');
+      const leftPageText = document.getElementById('left-page-text');
+      const bookElement = document.getElementById('book');
+      
+      // Portada: Solo mostrar la página derecha (libro cerrado)
+      if (currentPage === 0) {
+        leftPageContainer.style.display = 'none';
+        rightPageContainer.style.width = '50%';
+        bookElement.classList.remove('open');
+        return;
+      }
+      
+      // Contraportada: Mostrar la contraportada en el lado izquierdo (libro cerrado)
+      if (currentPage >= totalFlipPages) {
+        leftPageContainer.style.display = 'block';
+        rightPageContainer.style.width = '50%';
+        bookElement.classList.remove('open');
+        
+        // Mostrar la contraportada en el lado izquierdo
+        const lastPageData = bookPages[bookPages.length - 1];
+        leftPage.innerHTML = `
+          <div class="w-full h-full">
+            ${createPageContent(lastPageData, bookPages.length)}
+          </div>
+        `;
+        return;
+      }
+      
+      // Páginas intermedias: Mostrar ambas páginas (libro abierto)
+      leftPageContainer.style.display = 'block';
+      rightPageContainer.style.width = '50%';
+      bookElement.classList.add('open');
+      
+      // Mostrar la página anterior a la actual (la que ya volteamos)
+      const prevPageData = bookPages[currentPage - 1];
+      if (prevPageData) {
+        leftPage.innerHTML = `
+          <div class="w-full h-full">
+            ${createPageContent(prevPageData, currentPage)}
+          </div>
+        `;
+      }
+    }
+    
+    function flipNext() {
+      if (currentPage >= totalFlipPages) return;
+      
+      // Sonido de página usando Web Audio API
+      playPageFlipSound();
+      
+      const pages = document.querySelectorAll('.page');
+      const pageToFlip = pages[totalFlipPages - 1 - currentPage];
+      
+      if (pageToFlip) {
+        pageToFlip.classList.add('flipped');
+        currentPage++;
+        
+        setTimeout(() => {
+          updateLeftPage();
+        }, 400);
+        
+        updateNavigation();
+      }
+    }
+    
+    function flipPrev() {
+      if (currentPage <= 0) return;
+      
+      // Sonido de página usando Web Audio API
+      playPageFlipSound();
+      
+      currentPage--;
+      
+      const pages = document.querySelectorAll('.page');
+      const pageToFlip = pages[totalFlipPages - 1 - currentPage];
+      
+      if (pageToFlip) {
+        pageToFlip.classList.remove('flipped');
+        
+        setTimeout(() => {
+          updateLeftPage();
+        }, 400);
+        
+        updateNavigation();
+      }
+    }
+    
+    function updateNavigation() {
+      const prevBtn = document.getElementById('prev-btn');
+      const nextBtn = document.getElementById('next-btn');
+      const currentView = document.getElementById('current-view');
+      
+      prevBtn.disabled = currentPage <= 0;
+      nextBtn.disabled = currentPage >= totalFlipPages;
+      
+      // Actualizar indicador
+      if (currentPage === 0) {
+        currentView.textContent = "Portada";
+      } else if (currentPage >= totalFlipPages) {
+        currentView.textContent = "Contraportada";
+      } else {
+        const leftNum = currentPage;
+        const rightNum = currentPage + 1;
+        currentView.textContent = `Pág. ${leftNum} - ${rightNum}`;
+      }
+    }
+    
+    // Función para generar el sonido de página usando Web Audio API
+    function playPageFlipSound() {
+      try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        
+        // Sonido suave tipo "swoosh" de papel
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(200, audioContext.currentTime);
+        oscillator.frequency.exponentialRampToValueAtTime(100, audioContext.currentTime + 0.1);
+        
+        gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.15);
+        
+        oscillator.start(audioContext.currentTime);
+        oscillator.stop(audioContext.currentTime + 0.15);
+      } catch (error) {
+        // Silenciar si hay error con audio
+      }
+    }
+    
+    // Event Listeners
+    document.getElementById('prev-btn').addEventListener('click', flipPrev);
+    document.getElementById('next-btn').addEventListener('click', flipNext);
+    
+    // Navegación con teclado
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') {
+        e.preventDefault();
+        flipNext();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        flipPrev();
+      }
+    });
+    
+    // Element SDK
+    async function onConfigChange(config) {
+      const title = config.book_title || defaultConfig.book_title;
+      document.getElementById('book-title').textContent = title;
+    }
+    
+    function mapToCapabilities(config) {
+      return {
+        recolorables: [],
+        borderables: [],
+        fontEditable: undefined,
+        fontSizeable: undefined
+      };
+    }
+    
+    function mapToEditPanelValues(config) {
+      return new Map([
+        ["book_title", config.book_title || defaultConfig.book_title]
+      ]);
+    }
+    
+    // Aplicar textura de fondo
+    function applyBackground() {
+      const app = document.getElementById('app');
+      
+      if (backgroundImage === "default") {
+        // Textura de madera clara por defecto (SVG embebido)
+        const woodTexture = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZGVmcz48cGF0dGVybiBpZD0id29vZCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiPjxyZWN0IHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIiBmaWxsPSIjYzRhMDdmIi8+PHBhdGggZD0iTTAgMGgyMDB2MjAwSDBWMHoiIGZpbGw9InVybCgjZ3JhZGllbnQxKSIgb3BhY2l0eT0iMC4zIi8+PHBhdGggZD0iTTAgNTBoMjAwTTAgMTAwaDIwME0wIDE1MGgyMDAiIHN0cm9rZT0iI2E4ODU2MyIgc3Ryb2tlLXdpZHRoPSIxLjUiIG9wYWNpdHk9IjAuMyIvPjxwYXRoIGQ9Ik01MCAwdjIwME0xMDAgMHYyMDBNMTUwIDB2MjAwIiBzdHJva2U9IiNhODg1NjMiIHN0cm9rZS13aWR0aD0iMC44IiBvcGFjaXR5PSIwLjIiLz48L3BhdHRlcm4+PGxpbmVhckdyYWRpZW50IGlkPSJncmFkaWVudDEiIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPjxzdG9wIG9mZnNldD0iMCUiIHN0eWxlPSJzdG9wLWNvbG9yOiNkNWI0OGQ7c3RvcC1vcGFjaXR5OjEiLz48c3RvcCBvZmZzZXQ9IjUwJSIgc3R5bGU9InN0b3AtY29sb3I6I2JhOWI3YTtzdG9wLW9wYWNpdHk6MSIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3R5bGU9InN0b3AtY29sb3I6I2M0YTA3ZjtzdG9wLW9wYWNpdHk6MSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIiBmaWxsPSJ1cmwoI3dvb2QpIi8+PC9zdmc+";
+        app.style.backgroundImage = `url('${woodTexture}')`;
+        app.style.backgroundSize = "200px 200px";
+      } else if (backgroundImage && backgroundImage !== "default") {
+        // Usar imagen personalizada
+        app.style.backgroundImage = `url('${backgroundImage}')`;
+        app.style.backgroundSize = "cover";
+        app.style.backgroundPosition = "center";
+      } else {
+        // Sin imagen, solo degradado
+        app.style.backgroundImage = "none";
+      }
+    }
+    
+    // Inicializar
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities,
+        mapToEditPanelValues
+      });
+    }
+    
+    applyBackground();
+    initFlipbook();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9bf372ec424fb5bb',t:'MTc2ODYyNzcwMy4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
